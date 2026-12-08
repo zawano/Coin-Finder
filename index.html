@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Coin Finder · Marudhar Arts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* VOICE: calm, curious, a little thrilling — an archaeologist's field day.
+   IDEA: a chance find at an open old site at golden hour, painted ruins on the horizon.
+   PICTURE: the 3D site itself fills the screen; the coin becomes the hero once found.
+   COLOUR and TYPE: sand and dusk sky; Marudhar Maroon and Antique Gold for the interface; Source Serif 4 + Source Sans 3.
+   LAYOUT: full-screen scene, signal meter on top, thumb-reach controls at the bottom, cleaning view as an overlay. */
+:root{--maroon:#830300;--gold:#C9A45C;--ivory:#F6F0E4;--ink:#1A1614;--navy:#13285C}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1d14;color:var(--ivory);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overscroll-behavior:none}
+#stage{position:fixed;inset:0;background:linear-gradient(#f2c58a 0%,#e7a86a 38%,#b9825a 70%,#6f4c33 100%)}
+#sky{position:fixed;left:0;right:0;top:0;height:38vh;pointer-events:none;background:var(--sky,url(img/backdrop.webp)) var(--pos,68% 0)/auto 100% no-repeat;transition:opacity .5s;-webkit-mask-image:linear-gradient(#000 52%,transparent 100%);mask-image:linear-gradient(#000 52%,transparent 100%)}
+@media(min-aspect-ratio:1/1){#sky{height:50vh;background-size:cover;background-position:var(--posw,60% 35%)}}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.serif{font-family:"Source Serif 4",Georgia,"Times New Roman",serif}
+.hud{position:fixed;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(rgba(26,22,20,.72),rgba(26,22,20,0));pointer-events:none}
+.hud img{height:22px;width:auto;flex:none}
+.meter{flex:1;display:flex;flex-direction:column;gap:4px;max-width:340px;margin:0 auto}
+.bar{height:10px;border-radius:6px;background:rgba(246,240,228,.22);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6aa84f,var(--gold),#d9462b);border-radius:6px;transition:width .08s linear}
+.mrow{display:flex;justify-content:space-between;font-size:13px;color:rgba(246,240,228,.85)}
+.mrow b{color:var(--ivory)}
+.count{flex:none;font-weight:700;font-size:15px;background:rgba(26,22,20,.55);border:1px solid rgba(201,164,92,.6);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(rgba(26,22,20,0),rgba(26,22,20,.8) 35%);display:flex;flex-direction:column;gap:8px;align-items:center}
+.hint{font-size:15px;text-align:center;max-width:420px;min-height:21px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.btns{display:flex;gap:10px;width:100%;max-width:420px}
+.dock .btn.small{flex:0 0 auto;padding:0 14px;font-size:15px}
+.btn{flex:1;min-height:52px;border-radius:12px;border:0;font:700 17px/1 "Source Sans 3",sans-serif;cursor:pointer;color:var(--ivory);background:var(--maroon);box-shadow:0 2px 0 #4e0200}
+.btn:disabled{background:#5c5752;box-shadow:none;color:rgba(246,240,228,.6)}
+.btn.alt{flex:0 0 auto;padding:0 16px;background:rgba(26,22,20,.6);border:1px solid rgba(246,240,228,.35);box-shadow:none;font-weight:600}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:132px;transform:translate(-50%,10px);opacity:0;transition:.25s;background:rgba(26,22,20,.88);border:1px solid rgba(201,164,92,.5);padding:10px 16px;border-radius:12px;max-width:min(92vw,420px);text-align:center;pointer-events:none;font-size:15px}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.sheet{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(26,22,20,.9);z-index:5}
+.sheet.on{display:flex}
+.start{flex-direction:column;text-align:center;gap:14px;background:linear-gradient(rgba(26,22,20,.55),rgba(26,22,20,.93) 55%),url(img/backdrop.webp) 68% 0/auto 60% no-repeat,#1a1614}
+.start img{height:30px;width:auto}
+.start h1{font:700 clamp(34px,9vw,48px)/1.05 "Source Serif 4",serif;margin:6px 0 0}
+.start p{margin:0;max-width:340px;color:rgba(246,240,228,.85)}
+.start ol{margin:4px 0 8px;padding:0;list-style:none;display:grid;gap:8px;max-width:340px;text-align:left}
+.start li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.start li b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--gold);color:var(--ink);display:grid;place-items:center;font-size:14px}
+.start .btn{flex:none;width:min(320px,90vw)}
+.clean{flex-direction:column;gap:12px}
+.clean h2{font:600 26px/1.1 "Source Serif 4",serif;margin:0;text-align:center}
+.clean .sub{margin:0;color:rgba(246,240,228,.8);text-align:center;font-size:15px}
+.pad{position:relative;width:var(--s);height:var(--s);touch-action:none;cursor:none;flex:none}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%}
+#dirt{transition:opacity .7s}
+.brush{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(246,240,228,.8);pointer-events:none;opacity:0;transition:opacity .15s}
+.prog{width:var(--s);max-width:100%;display:flex;flex-direction:column;gap:6px}
+.prog .bar i{background:var(--gold)}
+.card{display:none;width:min(420px,92vw);background:var(--ivory);color:var(--ink);border-radius:14px;padding:16px 18px;gap:6px;flex-direction:column}
+.card.on{display:flex}
+.card small{font:600 13px/1.2 "Source Sans 3",sans-serif;color:rgba(26,22,20,.7)}
+.card h3{font:700 22px/1.15 "Source Serif 4",serif;margin:0}
+.card p{margin:0;font:400 16px/1.45 "Source Serif 4",serif;color:rgba(26,22,20,.8)}
+.card .btns{margin-top:8px;flex-wrap:wrap}
+.card .btn.alt{color:var(--ink);background:transparent;border-color:rgba(26,22,20,.25)}
+.card a.btn{display:grid;place-items:center;text-decoration:none;flex-basis:100%}
+.site{font-family:"Source Serif 4",serif}
+@media(min-width:900px){.hud{padding:14px 24px}.hud img{height:26px}.toast{bottom:150px}}
+@media(prefers-reduced-motion:reduce){.toast,#dirt,.bar i{transition:none}}
+#dig.glow{animation:glow 1.4s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 0 6px rgba(201,164,92,.45)}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="stage"></div>
+<div id="sky" aria-hidden="true"></div>
+
+<div class="hud">
+ <img src="img/logo-white.png" alt="Marudhar Arts">
+ <div class="meter"><div class="bar"><i id="sig"></i></div><div class="mrow"><span>Signal</span><b id="sid"></b></div></div>
+ <div class="count" id="count">Coins 0 of 3</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="dock">
+ <div class="hint" id="hint">Drag anywhere to move the detector</div>
+ <div class="btns"><button class="btn alt small" id="newplot">Next site</button><button class="btn alt" id="mark">Mark spot</button><button class="btn" id="dig" disabled>Dig</button></div>
+</div>
+
+<div class="sheet start on" id="start">
+ <img src="img/logo-white.png" alt="Marudhar Arts">
+ <h1>Dig for History</h1>
+ <p style="font-size:12px;opacity:.6;margin:-6px 0 8px">Two sites test, version 8</p>
+ <p>You have come across an old site. Three coins lie buried somewhere in this ground. Find them.</p>
+ <ol>
+  <li><b>1</b><span id="s1">Drag anywhere on the screen to move the detector. The beep speeds up near metal.</span></li>
+  <li><b>2</b><span id="s2">When the beep is fastest, press Mark spot, then Dig.</span></li>
+  <li><b>3</b><span>Brush the mud off your find to see what it is.</span></li>
+ </ol>
+ <button class="btn" id="go">Tap to start</button>
+</div>
+
+<div class="sheet clean" id="clean">
+ <h2 id="ctitle">Brush Off the Mud</h2>
+ <p class="sub" id="csub">Rub with your finger to brush the mud away</p>
+ <div class="pad" id="pad"><canvas id="base"></canvas><canvas id="dirt"></canvas><div class="brush" id="brush"></div></div>
+ <div class="prog" id="prog"><div class="bar"><i id="pbar"></i></div><div class="mrow"><span>Mud removed</span><b id="ppct">0%</b></div></div>
+ <div class="card" id="card">
+  <small id="kicker"></small>
+  <h3 id="ktitle"></h3>
+  <p id="ktext"></p>
+  <div class="btns"><button class="btn alt" id="flip">Turn over</button><button class="btn" id="keep">Keep digging</button><a class="btn alt" id="lotlink" href="https://www.marudhararts.com" target="_blank" rel="noopener">See lots like this at <span class="site">&nbsp;www.MarudharArts.com</span></a></div>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+{
+const $=id=>document.getElementById(id);
+const touchy=matchMedia('(pointer:coarse)').matches;
+if(!touchy){$('hint').textContent='Move the mouse over the ground to sweep the detector';$('s1').textContent='Move the mouse over the ground to sweep. The beep speeds up near metal.';$('s2').textContent='Click where the beep is fastest to mark the spot, then dig (or press Space).';$('csub').textContent='Drag with the mouse to brush the mud away'}
+
+const COINS=[
+ {id:'A45',metal:'gold',kicker:'Mughal Empire · Auction #50, Lot 45',title:'Akbar Gold Mohur, Agra Mint, Shahrewar Month',text:'Obverse: “Jallu Jalalahu Allahu Akbar” within a dotted circle. Reverse: month Shahrewar (Virgo), zarb Agra, Elahi year 4x. 10.80 g, about Extremely Fine, Exceptionally Rare. Hammered for ₹13,00,000.',url:'https://marudhararts.com/printed-auction/auction-no-50/lot-no-45'},
+ {id:'A58',metal:'silver',kicker:'Mughal Empire · Auction #50, Lot 58',title:'Jahangir Silver Zodiac Rupee, Leo, Ahmadabad',text:'A lion strides before a blazing sun, the sign of Leo, struck for the Ilahi month Amardad. Ahmadabad mint, AH 1027, regnal year 13.',url:'https://marudhararts.com/printed-auction/auction-no-50/lot-no-58'},
+ {id:'37',metal:'gold',kicker:'Gupta Empire · Prime Auction #56, Lot 37',title:'Kumaragupta I Gold Dinar, Kartikeya Type',text:'The haloed king feeds a peacock. Reverse: Kartikeya, god of war and son of Shiva, rides his peacock with its fantail open. A type issued only by Kumaragupta I. 8.15 g.'},
+ {id:'8',metal:'gold',kicker:'Gupta Empire · Samudragupta, 335–370 AD',title:'Gold Dinar of Samudragupta, Archer Type',text:'The king stands holding a longbow and an arrow, a Garuda standard beside him. Reverse: Lakshmi seated on a throne, with the legend “Apratirathah”, the Matchless Chariot Warrior. 7.70 g.'},
+ {id:'144',metal:'silver',kicker:'Tripura Kingdom · Prime Auction #56, Lot 144',title:'Ananta Manikya Silver Tanka, Krishna Playing the Flute',text:'Krishna stands on a dais playing the flute, flanked by attendants holding flowers. Saka 1486 (1564 AD), when Akbar ruled the Mughal Empire. 10.55 g.'},
+ {id:'36',metal:'gold',kicker:'Gupta Empire · Prime Auction #56, Lot 36',title:'Chandragupta II Gold Dinar, Chhatra Type',text:'The king sacrifices at an altar while a dwarf attendant holds the chhatra, the royal parasol. Reverse: Lakshmi walking left. 7.80 g.'},
+ {id:'105',metal:'silver',kicker:'Mughal Empire · Prime Auction #56, Lot 105',title:'Jahangir Silver Zodiac Rupee, Taurus',text:'The bull of Taurus beneath a radiant sun, Ahmadabad mint, AH 1027 (1618 AD). Zodiac coins were Jahangir’s own idea, recorded in his memoir.'},
+ {id:'131',metal:'gold',kicker:'Sikh Empire · Prime Auction #56, Lot 131',title:'Sikh Empire Gold Mohur, Sri Amritsar Jiyo Mint',text:'A gold Nazarana of VS 1843: a presentation piece struck in tiny numbers from rupee dies, likely as a gift and not for circulation.'}
+];
+const JUNK=[{kind:1,say:'Only a lump of rusty iron stuck to stones. Iron gives a low growl, gold and silver a high ping.'},{kind:2,say:'Old iron, rusted into the rock. Listen for the high ping instead.'},{kind:3,say:'Scrap iron and pebbles fused together. Not this time.'}];
+const IMG={};
+const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+const SITES=[
+ {name:'Gupta site',era:'Gupta Empire, around 400 AD',ground:'img/ground.webp',sky:'img/backdrop.webp',pos:'68% 0',posw:'60% 35%',fog:0xa86d3c,coins:['36','37','8']},
+ {name:'Mughal site',era:'Mughal era, 1500s to 1700s',ground:'img/ground-mughal.webp',sky:'img/backdrop-mughal.webp',pos:'52% 0',posw:'50% 40%',fog:0xb19a78,coins:['A45','105','A58']}
+];
+let siteI=0;const coinById=id=>COINS.find(c=>c.id===id);
+const ready=Promise.all([...COINS.flatMap(c=>['obv','rev'].map(s=>loadImg(`img/c${c.id}-${s}.webp`).then(i=>IMG[c.id+s]=i))),loadImg('img/backdrop-mughal.webp'),...[1,2,3].map(k=>loadImg(`img/junk${k}.webp`).then(i=>IMG['junk'+k]=i))]);
+
+/* ---------- renderer, scene, camera ---------- */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xa86d3c,16,34);
+const camera=new THREE.PerspectiveCamera(46,1,.1,200);
+const PW=7,PD=7,TARGET=new THREE.Vector3(0,0,.2),FAR=13;
+scene.add(new THREE.HemisphereLight(0xffe2b8,0x5a3b22,1.15));
+const sun=new THREE.DirectionalLight(0xffd29a,2.3);sun.position.set(-6,9,4);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:30});scene.add(sun);
+
+function noiseTex(size,base,spots,rep){
+ const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,size,size);
+ for(let i=0;i<size*size/18;i++){const s=Math.random();g.fillStyle=spots[(Math.random()*spots.length)|0];g.globalAlpha=.08+Math.random()*.25;g.fillRect(Math.random()*size,Math.random()*size,1+s*2.5,1+s*2.5)}
+ g.globalAlpha=1;
+ for(let i=0;i<size/6;i++){g.fillStyle=spots[(Math.random()*spots.length)|0];g.beginPath();g.ellipse(Math.random()*size,Math.random()*size,1.5+Math.random()*3,1+Math.random()*2.5,Math.random()*3,0,7);g.fill()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+const loader=new THREE.TextureLoader();
+const GTEX=SITES.map(st=>{const t=loader.load(st.ground);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t});const gtex=GTEX[0];
+const GW=140,TILE=5.2;
+GTEX.forEach(t=>t.repeat.set(GW/TILE,GW/TILE));
+const gmat=new THREE.MeshBasicMaterial({map:gtex});
+/* sample the texture twice at different scales and angles, mixed by a slow wave, so the tiling does not show */
+gmat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
+ vec4 t1=texture2D(map,vMapUv);
+ vec2 uv2=mat2(.8,-.6,.6,.8)*vMapUv*.57+vec2(.37,.11);
+ vec4 t2=texture2D(map,uv2);
+ float n=.5+.5*sin(vMapUv.x*.83+sin(vMapUv.y*.61)*2.1)*cos(vMapUv.y*.77+sin(vMapUv.x*.47)*1.9);
+ vec4 tc=mix(t1,t2,smoothstep(.25,.75,n));
+ tc.rgb*=.86+.22*(.5+.5*sin(vMapUv.x*.31+vMapUv.y*.23+sin(vMapUv.y*.19)*3.));
+ diffuseColor*=tc;`)};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(GW,GW),gmat);
+ground.rotation.x=-Math.PI/2;ground.position.z=-GW/2+12;scene.add(ground);
+/* shadows land on an invisible catcher */
+const catcher=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.ShadowMaterial({opacity:.32}));catcher.rotation.x=-Math.PI/2;catcher.position.y=.005;catcher.receiveShadow=true;scene.add(catcher);
+/* ---------- detector ---------- */
+const det=new THREE.Group();
+const coilM=new THREE.MeshStandardMaterial({color:0x1d1d1f,roughness:.5,metalness:.3});
+const coil=new THREE.Mesh(new THREE.TorusGeometry(.34,.05,10,40),coilM);coil.rotation.x=Math.PI/2;coil.castShadow=true;det.add(coil);
+const stripe=new THREE.Mesh(new THREE.TorusGeometry(.34,.052,6,40,Math.PI*.5),new THREE.MeshStandardMaterial({color:0xc9a45c,metalness:.6,roughness:.4}));stripe.rotation.x=Math.PI/2;det.add(stripe);
+const plate=new THREE.Mesh(new THREE.CircleGeometry(.3,32),new THREE.MeshStandardMaterial({color:0x2b2b2e,transparent:true,opacity:.55}));plate.rotation.x=-Math.PI/2;plate.position.y=-.01;det.add(plate);
+const glow=new THREE.Mesh(new THREE.RingGeometry(.36,.62,40),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0,depthWrite:false}));glow.rotation.x=-Math.PI/2;glow.position.y=-.08;det.add(glow);
+const arm=new THREE.Group();det.add(arm);
+const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,2.2,8),new THREE.MeshStandardMaterial({color:0x9a9ea6,metalness:.8,roughness:.3}));shaft.position.y=1.1;shaft.castShadow=true;arm.add(shaft);
+const box=new THREE.Mesh(new THREE.BoxGeometry(.2,.26,.12),coilM);box.position.set(0,1.45,.07);box.castShadow=true;arm.add(box);
+const led=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),new THREE.MeshBasicMaterial({color:0x335533}));led.position.set(0,1.5,.14);arm.add(led);
+const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.4,8),coilM);grip.position.y=2.0;arm.add(grip);
+arm.rotation.set(.7,0,-.55);
+det.position.set(0,.14,1);scene.add(det);
+
+/* marker */
+const marker=new THREE.Group();
+const ring=new THREE.Mesh(new THREE.RingGeometry(.4,.47,40),new THREE.MeshBasicMaterial({color:0xc9a45c,transparent:true,opacity:.9,depthWrite:false}));ring.renderOrder=3;ring.rotation.x=-Math.PI/2;ring.position.y=.02;marker.add(ring);
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.8,6),new THREE.MeshStandardMaterial({color:0xeeeeee}));pole.position.set(.3,.4,0);marker.add(pole);
+const flag=new THREE.Mesh(new THREE.PlaneGeometry(.28,.18),new THREE.MeshStandardMaterial({color:0x830300,side:THREE.DoubleSide}));flag.position.set(.44,.7,0);marker.add(flag);
+marker.visible=false;scene.add(marker);
+
+/* ---------- textures for coins ---------- */
+const MUD=['#3e2c1a','#6b5233','#7d6544','#4a3a26','#8a7350','#2f2416','#5a4329'];
+function dirtLayer(size,img,metal){
+ const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');
+ g.fillStyle='rgba(90,67,41,.86)';g.fillRect(0,0,size,size);
+ for(let i=0;i<160;i++){g.fillStyle=MUD[(Math.random()*MUD.length)|0];g.globalAlpha=.35+Math.random()*.6;g.beginPath();g.ellipse(Math.random()*size,Math.random()*size,size*(.02+Math.random()*.09),size*(.015+Math.random()*.07),Math.random()*3,0,7);g.fill()}
+ if(metal==='silver')for(let i=0;i<26;i++){g.fillStyle=Math.random()<.5?'#55604a':'#3f4a44';g.globalAlpha=.5;g.beginPath();g.arc(Math.random()*size,Math.random()*size,size*(.01+Math.random()*.04),0,7);g.fill()}
+ for(let i=0;i<size*12;i++){g.fillStyle=Math.random()<.5?'#a88b62':'#241a10';g.globalAlpha=.25+Math.random()*.5;const s=Math.random()*size*.008+1;g.fillRect(Math.random()*size,Math.random()*size,s,s)}
+ g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(img,0,0,size,size);return c;
+}
+function faceTex(img,metal,dirty){
+ const s=256,c=document.createElement('canvas');c.width=c.height=s;const g=c.getContext('2d');
+ g.fillStyle=metal==='gold'?'#b08a3a':'#9d9d9d';g.fillRect(0,0,s,s);g.drawImage(img,0,0,s,s);
+ if(dirty){g.globalAlpha=.95;g.drawImage(dirtLayer(s,img,metal),0,0)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function coinMesh(c,dirty){
+ const edge=new THREE.MeshStandardMaterial({color:dirty?0x4d3a24:(c.metal==='gold'?0xc79b3c:0xb8b8b8),metalness:dirty?.1:.85,roughness:dirty?.9:.35});
+ const top=new THREE.MeshStandardMaterial({map:faceTex(IMG[c.id+'obv'],c.metal,dirty),metalness:dirty?.15:.55,roughness:dirty?.85:.4});
+ const bot=new THREE.MeshStandardMaterial({map:faceTex(IMG[c.id+'rev'],c.metal,dirty),metalness:dirty?.15:.55,roughness:dirty?.85:.4});
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.04,48),[edge,top,bot]);m.castShadow=true;return m;
+}
+function junkMesh(kind){
+ /* a rough lump: a squashed, dented rock wearing the photo of a real rusty iron lump */
+ const geo=new THREE.IcosahedronGeometry(.2,2);const p=geo.attributes.position,v=new THREE.Vector3();
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=1+.22*Math.sin(v.x*23+kind)*Math.cos(v.y*19)+.15*Math.sin(v.z*31+kind*2);v.multiplyScalar(n);p.setXYZ(i,v.x*1.25,v.y*.6,v.z)}
+ geo.computeVertexNormals();
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const im=IMG['junk'+kind];
+ g.fillStyle='#4a2c18';g.fillRect(0,0,256,256);if(im){const k=Math.max(256/im.width,256/im.height)*1.5;g.drawImage(im,128-im.width*k/2,128-im.height*k/2,im.width*k,im.height*k)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:t,roughness:1,flatShading:true}));m.castShadow=true;m.rotation.y=Math.random()*6;
+ m.scale.setScalar(1.3);const gr=new THREE.Group();gr.add(m);return gr;
+}
+const holeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const r=g.createRadialGradient(64,64,6,64,64,64);r.addColorStop(0,'rgba(30,18,8,1)');r.addColorStop(.55,'rgba(58,38,20,.95)');r.addColorStop(.85,'rgba(95,66,38,.6)');r.addColorStop(1,'rgba(95,66,38,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+
+/* ---------- game state ---------- */
+let items=[],dynamic=[],found=0,waiting=null,current=null;
+function clearPlot(){dynamic.forEach(o=>scene.remove(o));dynamic=[];items=[];found=0;waiting=null;marker.visible=false;digBtn(false);updateCount()}
+function newPlot(){
+ clearPlot();
+ const list=[...SITES[siteI].coins.map(coinById).map(c=>({type:'coin',coin:c,metal:c.metal})),...JUNK.map(j=>({type:'junk',junk:j,metal:'iron'}))];
+ for(const it of list){let p,ok=false,n=0;while(!ok&&n++<200){p=new THREE.Vector2((Math.random()-.5)*(PW-1.4),(Math.random()-.5)*(PD-1.4));ok=items.every(o=>o.p.distanceTo(p)>1.5)}it.p=p;it.found=false;items.push(it)}
+ hint(touchy?'Drag anywhere to move the detector':'Move the mouse over the ground to sweep the detector');
+}
+function updateCount(){$('count').textContent=`Coins ${found} of 3`}
+let tt;function toast(t,ms=2800){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)}
+function hint(t){$('hint').textContent=t}
+
+/* ---------- audio ---------- */
+let ac=null,brushGain=null;
+function audioInit(){try{ac=new (window.AudioContext||window.webkitAudioContext)();
+ const len=ac.sampleRate*2,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ const src=ac.createBufferSource();src.buffer=buf;src.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.8;
+ brushGain=ac.createGain();brushGain.gain.value=0;src.connect(bp).connect(brushGain).connect(ac.destination);src.start();
+ window.__noise=buf;}catch(e){ac=null}}
+function beep(f,dur=.06,vol=.18,type='sine'){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;const t=ac.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}
+function crunch(){if(!ac)return;const s=ac.createBufferSource();s.buffer=window.__noise;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=900;const g=ac.createGain();const t=ac.currentTime;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);s.connect(f).connect(g).connect(ac.destination);s.start(t);s.stop(t+.4)}
+function chime(){[988,1319,1568].forEach((f,i)=>setTimeout(()=>beep(f,.5,.12,'triangle'),i*110))}
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+/* ---------- input on the 3D stage ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),gplane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
+const coilTarget=new THREE.Vector3(0,0,1);let lastMove=0,down=null;
+function groundAt(x,y){const r=renderer.domElement.getBoundingClientRect();ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);return ray.ray.intersectPlane(gplane,hit)?hit.clone():null}
+function moveCoil(x,y){const p=groundAt(x,y);if(!p)return;p.x=THREE.MathUtils.clamp(p.x,-PW/2,PW/2);p.z=THREE.MathUtils.clamp(p.z,-PD/2,PD/2);if(p.distanceTo(coilTarget)>.01)lastMove=performance.now();coilTarget.copy(p)}
+const cv=renderer.domElement;
+let lastG=null;const type0=d=>d.type;
+cv.addEventListener('pointerdown',e=>{if(!ac)return;down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,type:e.pointerType};cv.setPointerCapture(e.pointerId);if(e.pointerType!=='mouse')lastG=groundAt(e.clientX,e.clientY)});
+cv.addEventListener('pointermove',e=>{
+ if(waiting&&e.pointerType!=='mouse'){}
+ else if(e.pointerType==='mouse'){moveCoil(e.clientX,e.clientY)}
+ else if(down&&lastG){const g=groundAt(e.clientX,e.clientY);if(g){const k=1.15;coilTarget.x=THREE.MathUtils.clamp(coilTarget.x+(g.x-lastG.x)*k,-PW/2,PW/2);coilTarget.z=THREE.MathUtils.clamp(coilTarget.z+(g.z-lastG.z)*k,-PD/2,PD/2);if(g.distanceTo(lastG)>.002)lastMove=performance.now();lastG=g}}
+ if(down)down.moved=Math.max(down.moved,Math.hypot(e.clientX-down.x,e.clientY-down.y));
+});
+cv.addEventListener('pointerup',e=>{if(!down)return;const tap=(waiting&&type0(down)!=='mouse')||(down.moved<14&&(waiting||performance.now()-down.t<450)),type=down.type;down=null;lastG=null;if(tap)onTap(e.clientX,e.clientY,type)});
+cv.addEventListener('pointercancel',()=>down=null);
+
+function onTap(x,y,type){
+ if(waiting){
+  if(type!=='mouse'){openClean(waiting);return}
+  const r=cv.getBoundingClientRect();ndc.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
+  const h=ray.intersectObject(waiting.hitbox,false);const gp=groundAt(x,y),wp=waiting.group.position;if(h.length||(gp&&Math.hypot(gp.x-wp.x,gp.z-wp.z)<1.2)){openClean(waiting);return}
+  toast('Brush the mud off your find first');return}
+ if(type!=='mouse'){hint('Drag to move the detector. Press Mark spot when the beep is fastest');return}
+ const p=groundAt(x,y);if(!p)return;
+ p.x=THREE.MathUtils.clamp(p.x,-PW/2,PW/2);p.z=THREE.MathUtils.clamp(p.z,-PD/2,PD/2);
+ if(marker.visible&&p.distanceTo(marker.position)<.45){dig();return}
+ placeMark(p.x,p.z);
+}
+function placeMark(x,z){
+ marker.position.set(x,0,z);marker.visible=true;$('dig').disabled=false;
+ hint(touchy?'Press Dig, or move and Mark spot again':'Click Dig, press Space, or click the flag again');beep(520,.05,.12,'square');buzz(15);
+}
+$('mark').addEventListener('click',()=>{if(!ac)return;if(waiting){toast('Brush the mud off your find first');return}placeMark(coilTarget.x,coilTarget.z)});
+addEventListener('keydown',e=>{if(e.code==='Space'&&ac&&!$('clean').classList.contains('on')){e.preventDefault();if(!marker.visible){marker.position.set(coilTarget.x,0,coilTarget.z);marker.visible=true}dig()}});
+
+/* ---------- digging ---------- */
+const parts=[];
+function dig(){
+ if(!marker.visible)return;const m=new THREE.Vector2(marker.position.x,marker.position.z);
+ marker.visible=false;$('dig').disabled=true;crunch();coilTarget.set(THREE.MathUtils.clamp(m.x+1.1,-PW/2,PW/2),0,THREE.MathUtils.clamp(m.y+.9,-PD/2,PD/2));buzz([30,40,30]);
+ const hole=new THREE.Mesh(new THREE.CircleGeometry(.5,24),new THREE.MeshBasicMaterial({map:holeTex,transparent:true,depthWrite:false}));hole.renderOrder=2;hole.rotation.x=-Math.PI/2;hole.position.set(m.x,.012,m.y);scene.add(hole);dynamic.push(hole);
+ const mound=new THREE.Mesh(new THREE.SphereGeometry(.32,12,8),new THREE.MeshStandardMaterial({map:gmat.map,color:siteI?0xb8a689:0xb07a55,roughness:1,flatShading:true}));mound.scale.set(1.15,.5,.8);mound.position.set(m.x+.55,0,m.y-.2);mound.castShadow=true;scene.add(mound);dynamic.push(mound);
+ for(let i=0;i<26;i++){const d=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.05),new THREE.MeshStandardMaterial({color:MUD[i%MUD.length]}));d.position.set(m.x,.05,m.y);const a=Math.random()*Math.PI*2,sp=.8+Math.random()*1.6;parts.push({o:d,v:new THREE.Vector3(Math.cos(a)*sp,2+Math.random()*2.2,Math.sin(a)*sp),life:1});scene.add(d)}
+ let best=null,bd=.6;for(const it of items){if(it.found)continue;const d=it.p.distanceTo(m);if(d<bd){bd=d;best=it}}
+ setTimeout(()=>{
+  if(!best){toast('Nothing here. Sweep slowly and mark the spot where the beep is fastest.');hint('Keep sweeping');return}
+  best.found=true;
+  if(best.type==='junk'){const j=junkMesh(best.junk.kind);j.position.set(m.x,-.2,m.y);scene.add(j);dynamic.push(j);rise(j,.08,()=>{j.position.x+=.45});toast(best.junk.say,3600);beep(180,.25,.15,'sawtooth');hint('Keep sweeping');return}
+  const g=new THREE.Group(),c=coinMesh(best.coin,true);c.rotation.x=Math.PI/2;g.add(c);
+  const hb=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),new THREE.MeshBasicMaterial({visible:false}));g.add(hb);
+  g.position.set(m.x,-.3,m.y);scene.add(g);dynamic.push(g);
+  waiting={item:best,group:g,coin:c,hitbox:hb};digBtn(true);const w0=waiting;setTimeout(()=>{if(waiting===w0&&!$('clean').classList.contains('on'))openClean(w0)},1500);chime();buzz([40,60,80]);
+  rise(g,.75);toast('You found something. It looks like a coin.');hint(touchy?'Tap anywhere, or press Brush off the mud':'Click the coin, or press Brush off the mud');
+ },550);
+}
+const risers=[];function rise(o,to,done){risers.push({o,to,done})}
+
+/* ---------- cleaning ---------- */
+const pad=$('pad'),base=$('base'),dirt=$('dirt'),brush=$('brush');
+let S=0,dctx,initial=1,cleaned=0,side='obv',revealed=false,lastPt=null,brushing=0;
+const probe=document.createElement('canvas');probe.width=probe.height=48;const pctx=probe.getContext('2d',{willReadFrequently:true});
+function dirtSum(){pctx.clearRect(0,0,48,48);pctx.drawImage(dirt,0,0,48,48);const d=pctx.getImageData(0,0,48,48).data;let s=0;for(let i=3;i<d.length;i+=4)s+=d[i];return s}
+function sizePad(){S=Math.round(Math.min(innerWidth*.84,innerHeight*.46,440));pad.style.setProperty('--s',S+'px');$('prog').style.setProperty('--s',S+'px')}
+function drawBase(){const dpr=Math.min(devicePixelRatio,2);base.width=base.height=S*dpr;const g=base.getContext('2d');g.drawImage(IMG[current.coin.id+side],0,0,base.width,base.height)}
+function openClean(w){
+ current=w.item;side='obv';revealed=false;cleaned=0;sizePad();drawBase();
+ const dpr=Math.min(devicePixelRatio,2);dirt.width=dirt.height=S*dpr;dctx=dirt.getContext('2d');dctx.drawImage(dirtLayer(dirt.width,IMG[current.coin.id+'obv'],current.coin.metal),0,0);
+ dirt.style.opacity=1;initial=dirtSum()||1;$('pbar').style.width='0%';$('ppct').textContent='0%';
+ $('card').classList.remove('on');$('prog').style.display='';$('ctitle').textContent='Brush Off the Mud';$('csub').style.display='';
+ $('clean').classList.add('on');buzz(20);
+}
+function scrub(x,y){
+ const r=pad.getBoundingClientRect(),k=dirt.width/r.width;const px=(x-r.left)*k,py=(y-r.top)*k,rad=S*.085*k;
+ const pts=lastPt?Math.max(1,Math.ceil(Math.hypot(px-lastPt[0],py-lastPt[1])/(rad*.35))):1;
+ dctx.globalCompositeOperation='destination-out';
+ for(let i=1;i<=pts;i++){const ix=lastPt?lastPt[0]+(px-lastPt[0])*i/pts:px,iy=lastPt?lastPt[1]+(py-lastPt[1])*i/pts:py;
+  const gr=dctx.createRadialGradient(ix,iy,0,ix,iy,rad);gr.addColorStop(0,'rgba(0,0,0,.42)');gr.addColorStop(1,'rgba(0,0,0,0)');dctx.fillStyle=gr;dctx.beginPath();dctx.arc(ix,iy,rad,0,7);dctx.fill()}
+ dctx.globalCompositeOperation='source-over';lastPt=[px,py];brushing=performance.now();
+}
+let pdown=false,lastProbe=0,lastTick=0;
+pad.addEventListener('pointerdown',e=>{if(revealed)return;pdown=true;lastPt=null;pad.setPointerCapture(e.pointerId);scrub(e.clientX,e.clientY);moveBrush(e)});
+pad.addEventListener('pointermove',e=>{moveBrush(e);if(!pdown||revealed)return;scrub(e.clientX,e.clientY);const now=performance.now();
+ if(now-lastTick>70){buzz(4);lastTick=now}
+ if(now-lastProbe>140){lastProbe=now;cleaned=1-dirtSum()/initial;const pc=Math.min(100,Math.round(cleaned/.82*100));$('pbar').style.width=pc+'%';$('ppct').textContent=pc+'%';if(cleaned>=.82)reveal()}});
+const up=()=>{pdown=false;lastPt=null};pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
+pad.addEventListener('pointerleave',()=>{brush.style.opacity=0});
+function moveBrush(e){const r=pad.getBoundingClientRect();brush.style.left=(e.clientX-r.left)+'px';brush.style.top=(e.clientY-r.top)+'px';brush.style.opacity=revealed?0:(e.pointerType==='mouse'||pdown?1:0)}
+function reveal(){
+ if(revealed)return;revealed=true;pdown=false;dirt.style.opacity=0;brush.style.opacity=0;chime();buzz([30,50,30,50,60]);
+ const c=current.coin;$('kicker').textContent=c.kicker;$('ktitle').textContent=c.title;$('ktext').textContent=c.text;const ll=$('lotlink');ll.href=c.url||'https://www.marudhararts.com';ll.innerHTML=c.url?'See this coin at <span class="site">&nbsp;www.MarudharArts.com</span>':'See lots like this at <span class="site">&nbsp;www.MarudharArts.com</span>';
+ $('pbar').style.width='100%';$('ppct').textContent='100%';
+ setTimeout(()=>{$('prog').style.display='none';$('csub').style.display='none';$('ctitle').textContent='A Real Find';$('card').classList.add('on')},450);
+ const g=waiting.group;g.remove(waiting.coin);const clean=coinMesh(c,false);clean.rotation.x=Math.PI/2;g.add(clean);waiting.coin=clean;
+}
+$('flip').addEventListener('click',()=>{side=side==='obv'?'rev':'obv';drawBase();$('flip').textContent=side==='obv'?'Turn over':'Show front'});
+$('keep').addEventListener('click',()=>{$('clean').classList.remove('on');
+ if(waiting){const g=waiting.group;risers.push({o:g,to:3,fade:true});waiting=null}digBtn(false);
+ found++;updateCount();
+ if(found>=3){toast('All three coins found. Tap Next site to travel on.',4200);hint('Site cleared')}else hint('Keep sweeping for the next coin')});
+
+/* ---------- buttons ---------- */
+$('dig').addEventListener('click',()=>{if(waiting)openClean(waiting);else dig()});
+function digBtn(clean){const b=$('dig');b.textContent=clean?'Brush off the mud':'Dig';$('mark').style.display=clean?'none':'';b.disabled=!clean&&!marker.visible;b.classList.toggle('glow',!!clean)}
+function setSite(i){siteI=i;const st=SITES[i];gmat.map=GTEX[i];gmat.needsUpdate=true;scene.fog.color.set(st.fog);
+ const sk=$('sky');sk.style.setProperty('--sky',`url(${st.sky})`);sk.style.setProperty('--pos',st.pos);sk.style.setProperty('--posw',st.posw);
+ newPlot();toast(`${st.name}: ${st.era}. Three coins are buried somewhere here.`,3600)}
+$('newplot').addEventListener('click',()=>{const sk=$('sky');sk.style.opacity=0;setTimeout(()=>{setSite((siteI+1)%SITES.length);sk.style.opacity=1},350)});
+$('go').addEventListener('click',async()=>{audioInit();if(ac&&ac.state==='suspended')ac.resume();await ready;$('start').classList.remove('on');setSite(0);beep(660,.08);buzz(20)});
+
+/* ---------- camera fit ---------- */
+function fit(){
+ const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+ const el=THREE.MathUtils.degToRad(h>w?40:34);const dir=new THREE.Vector3(0,Math.sin(el),Math.cos(el));let K=12;
+ const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>new THREE.Vector3(a*PW/2,0,b*PD/2));
+ for(let k=5;k<40;k+=.2){camera.position.copy(TARGET).addScaledVector(dir,k);camera.lookAt(TARGET);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  if(pts.every(p=>{const v=p.clone().project(camera);return Math.abs(v.x)<(h>w?1.02:.8)&&v.y<.32&&v.y>-.62})){K=k;break}}
+ scene.fog.near=K*1.8;scene.fog.far=K*5.5;
+ sizePad();
+}
+addEventListener('resize',fit);fit();
+
+window.__game={items:()=>items,screen:(x,z)=>{const v=new THREE.Vector3(x,0,z).project(camera);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]},coin:()=>waiting&&waiting.group.position,coil:()=>[coilTarget.x,coilTarget.z],place:(x,z)=>coilTarget.set(x,0,z)};
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();let lastBeep=0,sm=0;
+function signal(){let best=null,bd=1e9;const c=new THREE.Vector2(det.position.x,det.position.z);for(const it of items){if(it.found)continue;const d=it.p.distanceTo(c);if(d<bd){bd=d;best=it}}return best?{s:Math.pow(THREE.MathUtils.clamp(1-bd/1.9,0,1),1.25),it:best}:{s:0}}
+renderer.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.05),now=performance.now(),t=clock.elapsedTime;
+ det.position.x+=(coilTarget.x-det.position.x)*Math.min(1,dt*14);det.position.z+=(coilTarget.z-det.position.z)*Math.min(1,dt*14);
+ det.rotation.z=Math.sin(t*2)*.02;
+ const moving=now-lastMove<350,{s,it}=signal();sm+=((moving?s:s*.25)-sm)*Math.min(1,dt*10);
+ $('sig').style.width=(sm*100).toFixed(1)+'%';
+ $('sid').textContent=sm>.2&&it?(it.metal==='iron'?'Iron':'Precious metal'):'';
+ glow.material.opacity=sm*.8;glow.material.color.set(it&&it.metal==='iron'?0xd9462b:0xffd27a);
+ led.material.color.setHSL(.33-.33*sm,.9,.35+.25*sm);
+ if(ac&&moving&&s>.03&&!$('clean').classList.contains('on')){const iv=720-640*s;if(now-lastBeep>iv){lastBeep=now;const f=it.metal==='iron'?200:it.metal==='silver'?940:720;beep(f,.07,.08+.14*s,it.metal==='iron'?'sawtooth':'sine');if(s>.45)buzz(Math.round(8+30*s))}}
+ if(brushGain)brushGain.gain.setTargetAtTime(now-brushing<90?.05:0,ac.currentTime,.03);
+ if(marker.visible){ring.material.opacity=.55+.35*Math.sin(t*5);flag.rotation.y=Math.sin(t*3)*.25}
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.v.y-=9.8*dt;p.o.position.addScaledVector(p.v,dt);p.o.rotation.x+=dt*6;p.life-=dt*1.4;if(p.o.position.y<.02){p.o.position.y=.02;p.v.multiplyScalar(.3)}if(p.life<=0){scene.remove(p.o);parts.splice(i,1)}}
+ for(let i=risers.length-1;i>=0;i--){const r=risers[i];r.o.position.y+=(r.to-r.o.position.y)*Math.min(1,dt*4);if(r.fade){r.o.scale.multiplyScalar(1-dt*2.5)}if(Math.abs(r.to-r.o.position.y)<.01||(r.fade&&r.o.scale.x<.05)){if(r.fade)scene.remove(r.o);r.done&&r.done();risers.splice(i,1)}}
+ if(waiting){waiting.group.rotation.y+=dt*1.6}
+ renderer.render(scene,camera);
+});
+}
+</script>
+</body>
+</html>
