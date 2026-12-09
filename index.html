@@ -93,7 +93,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a1d14;color:var(--iv
 <div class="sheet start on" id="start">
  <img src="img/logo-white.png" alt="Marudhar Arts">
  <h1>Dig for History</h1>
- <p style="font-size:12px;opacity:.6;margin:-6px 0 8px">Two sites test, version 8</p>
+ <p style="font-size:12px;opacity:.6;margin:-6px 0 8px">Painted style test, version 9b</p>
  <p>You have come across an old site. Three coins lie buried somewhere in this ground. Find them.</p>
  <ol>
   <li><b>1</b><span id="s1">Drag anywhere on the screen to move the detector. The beep speeds up near metal.</span></li>
@@ -137,8 +137,8 @@ const JUNK=[{kind:1,say:'Only a lump of rusty iron stuck to stones. Iron gives a
 const IMG={};
 const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 const SITES=[
- {name:'Gupta site',era:'Gupta Empire, around 400 AD',ground:'img/ground.webp',sky:'img/backdrop.webp',pos:'68% 0',posw:'60% 35%',fog:0xa86d3c,coins:['36','37','8']},
- {name:'Mughal site',era:'Mughal era, 1500s to 1700s',ground:'img/ground-mughal.webp',sky:'img/backdrop-mughal.webp',pos:'52% 0',posw:'50% 40%',fog:0xb19a78,coins:['A45','105','A58']}
+ {name:'Gupta site',era:'Gupta Empire, around 400 AD',ground:'img/ground-paint.webp',sky:'img/backdrop-paint.webp',pos:'70% 0',posw:'62% 40%',fog:0xb06440,tile:6.5,mix:0,coins:['36','37','8']},
+ {name:'Mughal site',era:'Mughal era, 1500s to 1700s',ground:'img/ground-mughal.webp',sky:'img/backdrop-mughal.webp',pos:'52% 0',posw:'50% 40%',fog:0xb19a78,tile:5.2,mix:1,coins:['A45','105','A58']}
 ];
 let siteI=0;const coinById=id=>COINS.find(c=>c.id===id);
 const ready=Promise.all([...COINS.flatMap(c=>['obv','rev'].map(s=>loadImg(`img/c${c.id}-${s}.webp`).then(i=>IMG[c.id+s]=i))),loadImg('img/backdrop-mughal.webp'),...[1,2,3].map(k=>loadImg(`img/junk${k}.webp`).then(i=>IMG['junk'+k]=i))]);
@@ -169,16 +169,18 @@ function noiseTex(size,base,spots,rep){
 const loader=new THREE.TextureLoader();
 const GTEX=SITES.map(st=>{const t=loader.load(st.ground);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t});const gtex=GTEX[0];
 const GW=140,TILE=5.2;
-GTEX.forEach(t=>t.repeat.set(GW/TILE,GW/TILE));
+GTEX.forEach((t,i)=>t.repeat.set(GW/SITES[i].tile,GW/SITES[i].tile));
 const gmat=new THREE.MeshBasicMaterial({map:gtex});
 /* sample the texture twice at different scales and angles, mixed by a slow wave, so the tiling does not show */
-gmat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
+const uMix={value:0};
+gmat.onBeforeCompile=sh=>{sh.uniforms.uMix=uMix;sh.fragmentShader='uniform float uMix;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
  vec4 t1=texture2D(map,vMapUv);
  vec2 uv2=mat2(.8,-.6,.6,.8)*vMapUv*.57+vec2(.37,.11);
  vec4 t2=texture2D(map,uv2);
  float n=.5+.5*sin(vMapUv.x*.83+sin(vMapUv.y*.61)*2.1)*cos(vMapUv.y*.77+sin(vMapUv.x*.47)*1.9);
- vec4 tc=mix(t1,t2,smoothstep(.25,.75,n));
+ vec4 tc=mix(t1,t2,smoothstep(.25,.75,n)*uMix);
  tc.rgb*=.86+.22*(.5+.5*sin(vMapUv.x*.31+vMapUv.y*.23+sin(vMapUv.y*.19)*3.));
+ tc.rgb=mix(tc.rgb,vec3(.78,.52,.40),.22*(1.-uMix));
  diffuseColor*=tc;`)};
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(GW,GW),gmat);
 ground.rotation.x=-Math.PI/2;ground.position.z=-GW/2+12;scene.add(ground);
@@ -239,6 +241,7 @@ function junkMesh(kind){
  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:t,roughness:1,flatShading:true}));m.castShadow=true;m.rotation.y=Math.random()*6;
  m.scale.setScalar(1.3);const gr=new THREE.Group();gr.add(m);return gr;
 }
+const holeSprite=new THREE.TextureLoader().load('img/hole-paint.webp');holeSprite.colorSpace=THREE.SRGBColorSpace;const grows=[];
 const holeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const r=g.createRadialGradient(64,64,6,64,64,64);r.addColorStop(0,'rgba(30,18,8,1)');r.addColorStop(.55,'rgba(58,38,20,.95)');r.addColorStop(.85,'rgba(95,66,38,.6)');r.addColorStop(1,'rgba(95,66,38,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
 
 /* ---------- game state ---------- */
@@ -307,9 +310,9 @@ const parts=[];
 function dig(){
  if(!marker.visible)return;const m=new THREE.Vector2(marker.position.x,marker.position.z);
  marker.visible=false;$('dig').disabled=true;crunch();coilTarget.set(THREE.MathUtils.clamp(m.x+1.1,-PW/2,PW/2),0,THREE.MathUtils.clamp(m.y+.9,-PD/2,PD/2));buzz([30,40,30]);
- const hole=new THREE.Mesh(new THREE.CircleGeometry(.5,24),new THREE.MeshBasicMaterial({map:holeTex,transparent:true,depthWrite:false}));hole.renderOrder=2;hole.rotation.x=-Math.PI/2;hole.position.set(m.x,.012,m.y);scene.add(hole);dynamic.push(hole);
- const mound=new THREE.Mesh(new THREE.SphereGeometry(.32,12,8),new THREE.MeshStandardMaterial({map:gmat.map,color:siteI?0xb8a689:0xb07a55,roughness:1,flatShading:true}));mound.scale.set(1.15,.5,.8);mound.position.set(m.x+.55,0,m.y-.2);mound.castShadow=true;scene.add(mound);dynamic.push(mound);
- for(let i=0;i<26;i++){const d=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.05),new THREE.MeshStandardMaterial({color:MUD[i%MUD.length]}));d.position.set(m.x,.05,m.y);const a=Math.random()*Math.PI*2,sp=.8+Math.random()*1.6;parts.push({o:d,v:new THREE.Vector3(Math.cos(a)*sp,2+Math.random()*2.2,Math.sin(a)*sp),life:1});scene.add(d)}
+ const hole=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.1),new THREE.MeshBasicMaterial({map:holeSprite,transparent:true,depthWrite:false}));hole.renderOrder=2;hole.rotation.x=-Math.PI/2;
+ hole.rotation.z=Math.random()*.6-.3;hole.position.set(m.x+(.5-.41)*2.1,.012,m.y-(.55-.5)*2.1);hole.scale.setScalar(.2);scene.add(hole);dynamic.push(hole);grows.push(hole);
+ for(let i=0;i<26;i++){const d=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.05),new THREE.MeshStandardMaterial({color:['#7a4428','#a0603a','#5e3520','#b8784c'][i%4]}));d.position.set(m.x,.05,m.y);const a=Math.random()*Math.PI*2,sp=.8+Math.random()*1.6;parts.push({o:d,v:new THREE.Vector3(Math.cos(a)*sp,2+Math.random()*2.2,Math.sin(a)*sp),life:1});scene.add(d)}
  let best=null,bd=.6;for(const it of items){if(it.found)continue;const d=it.p.distanceTo(m);if(d<bd){bd=d;best=it}}
  setTimeout(()=>{
   if(!best){toast('Nothing here. Sweep slowly and mark the spot where the beep is fastest.');hint('Keep sweeping');return}
@@ -370,7 +373,7 @@ $('keep').addEventListener('click',()=>{$('clean').classList.remove('on');
 /* ---------- buttons ---------- */
 $('dig').addEventListener('click',()=>{if(waiting)openClean(waiting);else dig()});
 function digBtn(clean){const b=$('dig');b.textContent=clean?'Brush off the mud':'Dig';$('mark').style.display=clean?'none':'';b.disabled=!clean&&!marker.visible;b.classList.toggle('glow',!!clean)}
-function setSite(i){siteI=i;const st=SITES[i];gmat.map=GTEX[i];gmat.needsUpdate=true;scene.fog.color.set(st.fog);
+function setSite(i){siteI=i;const st=SITES[i];gmat.map=GTEX[i];uMix.value=st.mix;gmat.needsUpdate=true;scene.fog.color.set(st.fog);
  const sk=$('sky');sk.style.setProperty('--sky',`url(${st.sky})`);sk.style.setProperty('--pos',st.pos);sk.style.setProperty('--posw',st.posw);
  newPlot();toast(`${st.name}: ${st.era}. Three coins are buried somewhere here.`,3600)}
 $('newplot').addEventListener('click',()=>{const sk=$('sky');sk.style.opacity=0;setTimeout(()=>{setSite((siteI+1)%SITES.length);sk.style.opacity=1},350)});
@@ -407,6 +410,7 @@ renderer.setAnimationLoop(()=>{
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.v.y-=9.8*dt;p.o.position.addScaledVector(p.v,dt);p.o.rotation.x+=dt*6;p.life-=dt*1.4;if(p.o.position.y<.02){p.o.position.y=.02;p.v.multiplyScalar(.3)}if(p.life<=0){scene.remove(p.o);parts.splice(i,1)}}
  for(let i=risers.length-1;i>=0;i--){const r=risers[i];r.o.position.y+=(r.to-r.o.position.y)*Math.min(1,dt*4);if(r.fade){r.o.scale.multiplyScalar(1-dt*2.5)}if(Math.abs(r.to-r.o.position.y)<.01||(r.fade&&r.o.scale.x<.05)){if(r.fade)scene.remove(r.o);r.done&&r.done();risers.splice(i,1)}}
  if(waiting){waiting.group.rotation.y+=dt*1.6}
+ for(let i=grows.length-1;i>=0;i--){const g=grows[i];const k=g.scale.x+(1-g.scale.x)*Math.min(1,dt*9);g.scale.setScalar(k);if(k>.995){g.scale.setScalar(1);grows.splice(i,1)}}
  renderer.render(scene,camera);
 });
 }
